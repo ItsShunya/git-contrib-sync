@@ -2,5 +2,12 @@
 name = "git-contrib-sync"
 version = "0.1.0"
 edition = "2024"
+description = "Sync your contributions from other Git hosts to your GitHub graph"
 
 [dependencies]
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+dirs = "7.0.0"
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.21"
+toml = "1.2.3"

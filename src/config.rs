@@ -1,0 +1,127 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+
+use crate::{Error, Result};
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    /// Local clone of the repo the commits get written to.
+    pub mirror: PathBuf,
+    /// Commits authored with any of these emails count as yours.
+    pub author_emails: Vec<String>,
+    pub sources: Vec<Source>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Source {
+    /// Git repos already cloned somewhere under `root`.
+    Local {
+        root: PathBuf,
+        #[serde(default = "default_max_depth")]
+        max_depth: usize,
+        /// Repos whose origin is on one of these hosts are skipped. Their
+        /// commits are already on GitHub, so syncing them would count twice.
+        #[serde(default = "default_skip_hosts")]
+        skip_hosts: Vec<String>,
+    },
+}
+
+fn default_max_depth() -> usize {
+    2
+}
+
+fn default_skip_hosts() -> Vec<String> {
+    vec!["github.com".to_string()]
+}
+
+impl Config {
+    pub fn load(path: &Path) -> Result<Config> {
+        let text = fs::read_to_string(path).map_err(|source| Error::ReadConfig {
+            path: path.to_path_buf(),
+            source,
+        })?;
+
+        let mut config: Config = toml::from_str(&text).map_err(|source| Error::ParseConfig {
+            path: path.to_path_buf(),
+            source,
+        })?;
+
+        config.mirror = expand_tilde(&config.mirror);
+        for source in &mut config.sources {
+            match source {
+                Source::Local { root, .. } => *root = expand_tilde(root),
+            }
+        }
+
+        Ok(config)
+    }
+}
+
+pub fn default_path() -> Result<PathBuf> {
+    let dir = dirs::config_dir().ok_or(Error::NoConfigDir)?;
+    Ok(dir.join("git-contrib-sync").join("config.toml"))
+}
+
+/// Turns `~/foo` into `/home/you/foo`. Other paths are left alone.
+fn expand_tilde(path: &Path) -> PathBuf {
+    match (path.strip_prefix("~"), dirs::home_dir()) {
+        (Ok(rest), Some(home)) => home.join(rest),
+        _ => path.to_path_buf(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn example_config_parses() {
+        let config: Config = toml::from_str(include_str!("../config.example.toml")).unwrap();
+        assert_eq!(config.sources.len(), 1);
+    }
+
+    #[test]
+    fn local_source_defaults() {
+        let text = r#"
+            mirror = "/tmp/mirror"
+            author_emails = ["me@example.com"]
+
+            [[sources]]
+            kind = "local"
+            root = "/tmp/repos"
+        "#;
+        let config: Config = toml::from_str(text).unwrap();
+
+        let Source::Local {
+            max_depth,
+            skip_hosts,
+            ..
+        } = &config.sources[0];
+        assert_eq!(*max_depth, 2);
+        assert_eq!(skip_hosts, &["github.com"]);
+    }
+
+    #[test]
+    fn unknown_fields_are_rejected() {
+        let text = r#"
+            mirror = "/tmp/mirror"
+            author_email = ["me@example.com"]
+            sources = []
+        "#;
+        assert!(toml::from_str::<Config>(text).is_err());
+    }
+
+    #[test]
+    fn tilde_is_expanded() {
+        let home = dirs::home_dir().unwrap();
+        assert_eq!(expand_tilde(Path::new("~/repos")), home.join("repos"));
+        assert_eq!(
+            expand_tilde(Path::new("/tmp/repos")),
+            Path::new("/tmp/repos")
+        );
+    }
+}

@@ -1,0 +1,14 @@
+# Copy to ~/.config/git-contrib-sync/config.toml and edit.
+
+# Local clone of the repo the commits get written to.
+mirror = "~/Documents/repos/contrib-mirror"
+
+# Commits authored with any of these emails count as yours.
+author_emails = ["you@work.example"]
+
+[[sources]]
+kind = "local"
+root = "~/Documents/repos"
+max_depth = 2
+# Repos pushed to these hosts are skipped, their commits already count on GitHub.
+skip_hosts = ["github.com"]

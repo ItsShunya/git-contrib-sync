@@ -19,6 +19,8 @@ pub fn run(cli: Cli) -> Result<()> {
         None => config::default_path()?,
     };
     let config = Config::load(&path)?;
+    // stderr, so piping the output of plan only gets the plan itself.
+    eprintln!("config: {}", path.display());
 
     match cli.command {
         Command::Plan => plan(&config)?,

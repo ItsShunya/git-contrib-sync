@@ -1,6 +1,7 @@
 # Copy to ~/.config/git-contrib-sync/config.toml and edit.
 
-# Local clone of the repo the commits get written to.
+# Local clone of the repo the commits get written to. Create an empty private
+# repo on GitHub and clone it here.
 mirror = "~/Documents/repos/contrib-mirror"
 
 # Commits authored with any of these emails count as yours.

@@ -2,13 +2,13 @@ pub mod cli;
 pub mod config;
 pub mod contribution;
 mod error;
+pub mod mirror;
+pub mod plan;
 pub mod source;
+#[cfg(test)]
+mod test_utils;
 
 pub use error::{Error, Result};
-
-use std::collections::BTreeMap;
-
-use chrono::NaiveDate;
 
 use cli::{Cli, Command};
 use config::Config;
@@ -23,29 +23,31 @@ pub fn run(cli: Cli) -> Result<()> {
     eprintln!("config: {}", path.display());
 
     match cli.command {
-        Command::Plan => plan(&config)?,
+        Command::Plan => show_plan(&config)?,
     }
 
     Ok(())
 }
 
-// For now plan shows every commit found, without comparing with the mirror.
-fn plan(config: &Config) -> Result<()> {
-    let mut contributions = Vec::new();
+fn show_plan(config: &Config) -> Result<()> {
+    // Mirror first, so a wrong path fails before the slow scan of every repo.
+    let in_mirror = mirror::contributions(&config.mirror)?;
+    let mut found = Vec::new();
     for source in source::from_config(config) {
-        contributions.extend(source.contributions()?);
+        found.extend(source.contributions()?);
     }
 
-    // A BTreeMap keeps the days sorted. date_naive() is the day in the
-    // commit's own timezone.
-    let mut per_day: BTreeMap<NaiveDate, usize> = BTreeMap::new();
-    for contribution in &contributions {
-        *per_day.entry(contribution.when.date_naive()).or_default() += 1;
-    }
+    let new = plan::new_contributions(&found, &in_mirror);
+    let per_day = plan::per_day(&new);
 
     for (day, count) in &per_day {
         println!("{day}  {count}");
     }
-    println!("{} commits on {} days", contributions.len(), per_day.len());
+    println!(
+        "{} commits found, {} new on {} days",
+        found.len(),
+        new.len(),
+        per_day.len()
+    );
     Ok(())
 }

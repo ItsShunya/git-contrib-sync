@@ -1,5 +1,4 @@
-use chrono::{DateTime, FixedOffset};
-use git2::{Repository, Time};
+use git2::Repository;
 
 use crate::Result;
 use crate::contribution::Contribution;
@@ -20,44 +19,17 @@ pub fn commits_by(repo: &Repository, emails: &[String]) -> Result<Vec<Contributi
             .email()
             .is_ok_and(|email| emails.iter().any(|e| e.eq_ignore_ascii_case(email)));
 
-        if mine && let Some(when) = to_datetime(author.when()) {
-            commits.push(Contribution { when });
+        if mine && let Some(contribution) = Contribution::from_git_time(author.when()) {
+            commits.push(contribution);
         }
     }
     Ok(commits)
 }
 
-/// git keeps a time as seconds since 1970 plus the UTC offset in minutes.
-/// Only a broken commit would have values chrono can't handle.
-fn to_datetime(time: Time) -> Option<DateTime<FixedOffset>> {
-    let offset = FixedOffset::east_opt(time.offset_minutes() * 60)?;
-    let utc = DateTime::from_timestamp(time.seconds(), 0)?;
-    Some(utc.with_timezone(&offset))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use git2::Signature;
-
-    const FORMAT: &str = "%Y-%m-%d %H:%M %z";
-
-    /// Adds an empty commit on top of `branch`, creating it if needed.
-    fn commit(repo: &Repository, branch: &str, email: &str, when: &str) {
-        let when = DateTime::parse_from_str(when, FORMAT).unwrap();
-        let time = Time::new(when.timestamp(), when.offset().local_minus_utc() / 60);
-        let author = Signature::new("Test", email, &time).unwrap();
-
-        let tree_id = repo.treebuilder(None).unwrap().write().unwrap();
-        let tree = repo.find_tree(tree_id).unwrap();
-
-        // A new branch has no parent yet, so this is a list of zero or one.
-        let parent = repo.find_reference(branch).and_then(|r| r.peel_to_commit());
-        let parents: Vec<_> = parent.iter().collect();
-
-        repo.commit(Some(branch), &author, &author, "test", &tree, &parents)
-            .unwrap();
-    }
+    use crate::test_utils::{FORMAT, commit};
 
     #[test]
     fn finds_my_commits_on_all_branches() {

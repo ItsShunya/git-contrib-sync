@@ -38,21 +38,15 @@ fn walk(dir: &Path, depth_left: usize, repos: &mut Vec<PathBuf>) -> Result<()> {
 }
 
 /// True if any remote of the repo points to one of `hosts`.
-pub fn has_remote_on(repo: &Path, hosts: &[String]) -> Result<bool> {
-    let urls = remote_urls(repo).map_err(|source| Error::Git {
-        path: repo.to_path_buf(),
-        source,
-    })?;
-
-    let on_host = urls
+pub fn has_remote_on(repo: &Repository, hosts: &[String]) -> Result<bool, git2::Error> {
+    let on_host = remote_urls(repo)?
         .iter()
         .filter_map(|url| url_host(url))
         .any(|host| hosts.iter().any(|h| h.eq_ignore_ascii_case(host)));
     Ok(on_host)
 }
 
-fn remote_urls(path: &Path) -> Result<Vec<String>, git2::Error> {
-    let repo = Repository::open(path)?;
+fn remote_urls(repo: &Repository) -> Result<Vec<String>, git2::Error> {
     let mut urls = Vec::new();
     for name in repo.remotes()?.iter() {
         if let Some(name) = name? {
@@ -103,13 +97,13 @@ mod tests {
         let repo = Repository::init(tmp.path()).unwrap();
         let hosts = ["github.com".to_string()];
 
-        assert!(!has_remote_on(tmp.path(), &hosts).unwrap());
+        assert!(!has_remote_on(&repo, &hosts).unwrap());
 
         repo.remote("origin", "git@gitlab.com:me/work.git").unwrap();
-        assert!(!has_remote_on(tmp.path(), &hosts).unwrap());
+        assert!(!has_remote_on(&repo, &hosts).unwrap());
 
         repo.remote("gh", "https://github.com/me/work.git").unwrap();
-        assert!(has_remote_on(tmp.path(), &hosts).unwrap());
+        assert!(has_remote_on(&repo, &hosts).unwrap());
     }
 
     #[test]

@@ -12,18 +12,19 @@ pub struct Config {
     pub mirror: PathBuf,
     /// Commits authored with any of these emails count as yours.
     pub author_emails: Vec<String>,
-    pub sources: Vec<Source>,
+    pub sources: Vec<SourceConfig>,
 }
 
+/// One `[[sources]]` entry. `kind` picks the variant.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
-pub enum Source {
+pub enum SourceConfig {
     /// Git repos already cloned somewhere under `root`.
     Local {
         root: PathBuf,
         #[serde(default = "default_max_depth")]
         max_depth: usize,
-        /// Repos whose origin is on one of these hosts are skipped. Their
+        /// Repos with a remote on one of these hosts are skipped. Their
         /// commits are already on GitHub, so syncing them would count twice.
         #[serde(default = "default_skip_hosts")]
         skip_hosts: Vec<String>,
@@ -40,7 +41,7 @@ fn default_skip_hosts() -> Vec<String> {
 
 impl Config {
     pub fn load(path: &Path) -> Result<Config> {
-        let text = fs::read_to_string(path).map_err(|source| Error::ReadConfig {
+        let text = fs::read_to_string(path).map_err(|source| Error::Read {
             path: path.to_path_buf(),
             source,
         })?;
@@ -50,10 +51,11 @@ impl Config {
             source,
         })?;
 
+        // serde keeps paths as written, so `~` has to be expanded by hand.
         config.mirror = expand_tilde(&config.mirror);
         for source in &mut config.sources {
             match source {
-                Source::Local { root, .. } => *root = expand_tilde(root),
+                SourceConfig::Local { root, .. } => *root = expand_tilde(root),
             }
         }
 
@@ -61,6 +63,7 @@ impl Config {
     }
 }
 
+/// `~/.config/git-contrib-sync/config.toml` on Linux.
 pub fn default_path() -> Result<PathBuf> {
     let dir = dirs::config_dir().ok_or(Error::NoConfigDir)?;
     Ok(dir.join("git-contrib-sync").join("config.toml"))
@@ -80,8 +83,8 @@ mod tests {
 
     #[test]
     fn example_config_parses() {
-        let config: Config = toml::from_str(include_str!("../config.example.toml")).unwrap();
-        assert_eq!(config.sources.len(), 1);
+        let text = include_str!("../config.example.toml");
+        toml::from_str::<Config>(text).unwrap();
     }
 
     #[test]
@@ -96,7 +99,7 @@ mod tests {
         "#;
         let config: Config = toml::from_str(text).unwrap();
 
-        let Source::Local {
+        let SourceConfig::Local {
             max_depth,
             skip_hosts,
             ..

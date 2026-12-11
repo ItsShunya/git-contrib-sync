@@ -10,5 +10,6 @@ author_emails = ["you@work.example"]
 kind = "local"
 root = "~/Documents/repos"
 max_depth = 2
-# Repos pushed to these hosts are skipped, their commits already count on GitHub.
+# Repos with a remote on these hosts are skipped, since their commits
+# already count on GitHub.
 skip_hosts = ["github.com"]

@@ -6,7 +6,7 @@ pub enum Error {
     NoConfigDir,
 
     #[error("could not read {}", path.display())]
-    ReadConfig {
+    Read {
         path: PathBuf,
         source: std::io::Error,
     },
@@ -16,6 +16,10 @@ pub enum Error {
         path: PathBuf,
         source: toml::de::Error,
     },
+
+    #[error("could not read git repo {}", path.display())]
+    Git { path: PathBuf, source: git2::Error },
 }
 
-pub type Result<T> = std::result::Result<T, Error>;
+// Uses our Error unless told otherwise, like Result<T, git2::Error>.
+pub type Result<T, E = Error> = std::result::Result<T, E>;

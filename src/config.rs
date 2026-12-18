@@ -8,11 +8,20 @@ use crate::{Error, Result};
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
-    /// Local clone of the repo the commits get written to.
-    pub mirror: PathBuf,
+    pub mirror: MirrorConfig,
     /// Commits authored with any of these emails count as yours.
     pub author_emails: Vec<String>,
     pub sources: Vec<SourceConfig>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MirrorConfig {
+    /// Local clone of the repo the commits get written to.
+    pub path: PathBuf,
+    /// Author of the mirror commits.
+    pub name: String,
+    pub email: String,
 }
 
 /// One `[[sources]]` entry. `kind` picks the variant.
@@ -52,7 +61,7 @@ impl Config {
         })?;
 
         // serde keeps paths as written, so `~` has to be expanded by hand.
-        config.mirror = expand_tilde(&config.mirror);
+        config.mirror.path = expand_tilde(&config.mirror.path);
         for source in &mut config.sources {
             match source {
                 SourceConfig::Local { root, .. } => *root = expand_tilde(root),
@@ -90,8 +99,12 @@ mod tests {
     #[test]
     fn local_source_defaults() {
         let text = r#"
-            mirror = "/tmp/mirror"
             author_emails = ["me@example.com"]
+
+            [mirror]
+            path = "/tmp/mirror"
+            name = "Me"
+            email = "me@example.com"
 
             [[sources]]
             kind = "local"
@@ -111,9 +124,13 @@ mod tests {
     #[test]
     fn unknown_fields_are_rejected() {
         let text = r#"
-            mirror = "/tmp/mirror"
             author_email = ["me@example.com"]
             sources = []
+
+            [mirror]
+            path = "/tmp/mirror"
+            name = "Me"
+            email = "me@example.com"
         "#;
         assert!(toml::from_str::<Config>(text).is_err());
     }

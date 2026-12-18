@@ -33,7 +33,7 @@ pub fn run(cli: Cli) -> Result<()> {
                 mirror::write(&config.mirror, &new)?;
                 println!(
                     "written to {}, push it to update your graph",
-                    config.mirror.display()
+                    config.mirror.path.display()
                 );
             }
         }
@@ -45,7 +45,7 @@ pub fn run(cli: Cli) -> Result<()> {
 /// Prints the contributions that aren't in the mirror yet and returns them.
 fn show_plan(config: &Config) -> Result<Vec<Contribution>> {
     // Mirror first, so a wrong path fails before the slow scan of every repo.
-    let in_mirror = mirror::contributions(&config.mirror)?;
+    let in_mirror = mirror::contributions(&config.mirror.path)?;
     let mut found = Vec::new();
     for source in source::from_config(config) {
         found.extend(source.contributions()?);

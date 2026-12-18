@@ -37,15 +37,16 @@ fn syncs_my_commits_once() {
     commit(&work, "someone@example.com", Time::new(1_709_424_000, 0));
 
     let mirror = Repository::init(tmp.path().join("mirror")).unwrap();
-    let mut config = mirror.config().unwrap();
-    config.set_str("user.name", "Me").unwrap();
-    config.set_str("user.email", "me@example.com").unwrap();
 
     let config_path = tmp.path().join("config.toml");
     let text = format!(
         r#"
-            mirror = "{}"
             author_emails = ["me@example.com"]
+
+            [mirror]
+            path = "{}"
+            name = "Me"
+            email = "me@example.com"
 
             [[sources]]
             kind = "local"

@@ -1,7 +1,8 @@
 use std::path::Path;
 
-use git2::{Commit, ConfigLevel, Repository, Signature};
+use git2::{Commit, Repository, Signature};
 
+use crate::config::MirrorConfig;
 use crate::contribution::Contribution;
 use crate::{Error, Result};
 
@@ -19,9 +20,9 @@ pub fn contributions(path: &Path) -> Result<Vec<Contribution>> {
 
 /// Adds an empty commit for each contribution, in order, on top of the
 /// mirror's current branch. Nothing is pushed.
-pub fn write(path: &Path, contributions: &[Contribution]) -> Result<()> {
-    append(path, contributions).map_err(|err| Error::WriteMirror {
-        path: path.to_path_buf(),
+pub fn write(mirror: &MirrorConfig, contributions: &[Contribution]) -> Result<()> {
+    append(mirror, contributions).map_err(|err| Error::WriteMirror {
+        path: mirror.path.clone(),
         source: err,
     })
 }
@@ -42,14 +43,8 @@ fn read(path: &Path) -> Result<Vec<Contribution>, git2::Error> {
     Ok(contributions)
 }
 
-fn append(path: &Path, contributions: &[Contribution]) -> Result<(), git2::Error> {
-    let repo = Repository::open(path)?;
-    // Only the mirror's own config. The global one often has your work email,
-    // which shouldn't end up on GitHub.
-    let config = repo.config()?.open_level(ConfigLevel::Local)?;
-    let name = config.get_string("user.name")?;
-    let email = config.get_string("user.email")?;
-
+fn append(mirror: &MirrorConfig, contributions: &[Contribution]) -> Result<(), git2::Error> {
+    let repo = Repository::open(&mirror.path)?;
     // The last commit, or None in a fresh clone of an empty repo.
     let mut parent = repo.head().and_then(|head| head.peel_to_commit()).ok();
     // Every commit keeps the files as they are, like git commit --allow-empty.
@@ -60,7 +55,7 @@ fn append(path: &Path, contributions: &[Contribution]) -> Result<(), git2::Error
 
     for contribution in contributions {
         // As committer too, otherwise the commits would also carry today's date.
-        let me = Signature::new(&name, &email, &contribution.to_git_time())?;
+        let me = Signature::new(&mirror.name, &mirror.email, &contribution.to_git_time())?;
         let parents: Vec<&Commit> = parent.iter().collect();
         let id = repo.commit(Some("HEAD"), &me, &me, MESSAGE, &tree, &parents)?;
         parent = Some(repo.find_commit(id)?);
@@ -72,12 +67,6 @@ fn append(path: &Path, contributions: &[Contribution]) -> Result<(), git2::Error
 mod tests {
     use super::*;
     use crate::test_utils::{FORMAT, at, commit};
-
-    fn set_identity(repo: &Repository) {
-        let mut config = repo.config().unwrap();
-        config.set_str("user.name", "Me").unwrap();
-        config.set_str("user.email", "me@example.com").unwrap();
-    }
 
     #[test]
     fn reads_the_commits_already_there() {
@@ -101,15 +90,20 @@ mod tests {
     fn writes_one_commit_per_contribution() {
         let tmp = tempfile::tempdir().unwrap();
         let repo = Repository::init(tmp.path()).unwrap();
-        set_identity(&repo);
+        let mirror = MirrorConfig {
+            path: tmp.path().to_path_buf(),
+            name: "Me".to_string(),
+            email: "me@example.com".to_string(),
+        };
 
         // First into the empty repo, then on top of that.
-        write(tmp.path(), &[at("2024-03-01 10:00 +0000")]).unwrap();
+        write(&mirror, &[at("2024-03-01 10:00 +0000")]).unwrap();
         let new = [at("2024-03-02 00:30 +0200"), at("2024-03-03 18:00 -0500")];
-        write(tmp.path(), &new).unwrap();
+        write(&mirror, &new).unwrap();
 
         let head = repo.head().unwrap().peel_to_commit().unwrap();
         assert_eq!(head.message().unwrap(), MESSAGE);
+        assert_eq!(head.author().email().unwrap(), "me@example.com");
         assert_eq!(head.committer().when(), head.author().when());
 
         let mut times: Vec<String> = contributions(tmp.path())
@@ -126,12 +120,5 @@ mod tests {
                 "2024-03-03 18:00 -0500"
             ]
         );
-    }
-
-    #[test]
-    fn ignores_the_global_identity() {
-        let tmp = tempfile::tempdir().unwrap();
-        Repository::init(tmp.path()).unwrap();
-        assert!(write(tmp.path(), &[at("2024-03-02 10:00 +0000")]).is_err());
     }
 }

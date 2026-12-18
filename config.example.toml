@@ -1,12 +1,15 @@
 # Copy to ~/.config/git-contrib-sync/config.toml and edit.
 
-# Local clone of the repo the commits get written to. Create an empty private
-# repo on GitHub and clone it here. Then set user.name and user.email in the
-# clone (git config, without --global) to an email GitHub knows is yours.
-mirror = "~/Documents/repos/contrib-mirror"
-
 # Commits authored with any of these emails count as yours.
 author_emails = ["you@work.example"]
+
+[mirror]
+# Local clone of the repo the commits get written to. Create an empty private
+# repo on GitHub and clone it here.
+path = "~/Documents/repos/contrib-mirror"
+# Author of the mirror commits. Use an email GitHub knows is yours.
+name = "Your Name"
+email = "you@personal.example"
 
 [[sources]]
 kind = "local"

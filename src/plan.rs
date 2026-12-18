@@ -7,18 +7,26 @@ use crate::contribution::Contribution;
 /// The contributions found that aren't in the mirror yet, oldest first.
 ///
 /// Commits are matched by author time, which survives rebases and cherry-picks,
-/// so a commit found twice is only written once. The catch is that two commits
-/// made in the same second count as one.
+/// so a commit found twice is only written once, with the extensions of both.
+/// The catch is that two commits made in the same second count as one.
 pub fn new_contributions(found: &[Contribution], in_mirror: &[Contribution]) -> Vec<Contribution> {
     let mirror_times: HashSet<_> = in_mirror.iter().map(|c| c.when).collect();
 
     let mut new: Vec<Contribution> = found
         .iter()
         .filter(|c| !mirror_times.contains(&c.when))
-        .copied()
+        .cloned()
         .collect();
     new.sort_by_key(|c| c.when);
-    new.dedup_by_key(|c| c.when);
+    // A copy without extensions, like an old mirror under the same root,
+    // shouldn't hide the ones the original has.
+    new.dedup_by(|next, kept| {
+        if next.when != kept.when {
+            return false;
+        }
+        kept.extensions.append(&mut next.extensions);
+        true
+    });
     new
 }
 
@@ -53,6 +61,17 @@ mod tests {
             .map(|c| c.when.format(FORMAT).to_string())
             .collect();
         assert_eq!(new, ["2024-03-01 10:00 +0000", "2024-03-02 10:00 +0000"]);
+    }
+
+    #[test]
+    fn keeps_the_extensions_of_every_copy() {
+        let mut original = at("2024-03-01 10:00 +0000");
+        original.extensions.insert("rs".to_string());
+        let found = [at("2024-03-01 10:00 +0000"), original];
+
+        let new = new_contributions(&found, &[]);
+        assert_eq!(new.len(), 1);
+        assert!(new[0].extensions.contains("rs"));
     }
 
     #[test]

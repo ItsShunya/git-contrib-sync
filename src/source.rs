@@ -24,6 +24,7 @@ pub fn from_config(config: &Config) -> Vec<Box<dyn Source>> {
                 max_depth: *max_depth,
                 skip_hosts: skip_hosts.clone(),
                 author_emails: config.author_emails.clone(),
+                languages: config.mirror.languages,
             }),
         };
         sources.push(source);

@@ -15,6 +15,7 @@ pub struct LocalSource {
     pub max_depth: usize,
     pub skip_hosts: Vec<String>,
     pub author_emails: Vec<String>,
+    pub languages: bool,
 }
 
 impl Source for LocalSource {
@@ -37,6 +38,6 @@ impl LocalSource {
         if discover::has_remote_on(&repo, &self.skip_hosts)? {
             return Ok(Vec::new());
         }
-        history::commits_by(&repo, &self.author_emails)
+        history::commits_by(&repo, &self.author_emails, self.languages)
     }
 }

@@ -3,12 +3,17 @@ use std::fs;
 use git_contrib_sync::cli::{Cli, Command};
 use git2::{Repository, Signature, Time};
 
-/// Adds an empty commit on HEAD.
-fn commit(repo: &Repository, email: &str, time: Time) {
+/// Adds a commit on HEAD that adds `files`.
+fn commit(repo: &Repository, email: &str, time: Time, files: &[&str]) {
     let author = Signature::new("Test", email, &time).unwrap();
-    let tree_id = repo.treebuilder(None).unwrap().write().unwrap();
-    let tree = repo.find_tree(tree_id).unwrap();
     let parent = repo.head().and_then(|head| head.peel_to_commit()).ok();
+    let parent_tree = parent.as_ref().map(|p| p.tree().unwrap());
+    let mut tree = repo.treebuilder(parent_tree.as_ref()).unwrap();
+    for file in files {
+        tree.insert(file, repo.blob(b"code").unwrap(), 0o100644)
+            .unwrap();
+    }
+    let tree = repo.find_tree(tree.write().unwrap()).unwrap();
     let parents: Vec<_> = parent.iter().collect();
     repo.commit(Some("HEAD"), &author, &author, "test", &tree, &parents)
         .unwrap();
@@ -31,12 +36,13 @@ fn syncs_my_commits_once() {
 
     let work = Repository::init(tmp.path().join("repos/work")).unwrap();
     let mine = [Time::new(1_709_251_200, 60), Time::new(1_709_337_600, -300)];
-    for time in mine {
-        commit(&work, "me@example.com", time);
-    }
-    commit(&work, "someone@example.com", Time::new(1_709_424_000, 0));
+    commit(&work, "me@example.com", mine[0], &["main.rs"]);
+    commit(&work, "me@example.com", mine[1], &["lib.rs", "flake.nix"]);
+    let theirs = Time::new(1_709_424_000, 0);
+    commit(&work, "someone@example.com", theirs, &["app.py"]);
 
-    let mirror = Repository::init(tmp.path().join("mirror")).unwrap();
+    let mirror_path = tmp.path().join("mirror");
+    let mirror = Repository::init(&mirror_path).unwrap();
 
     let config_path = tmp.path().join("config.toml");
     let text = format!(
@@ -47,12 +53,13 @@ fn syncs_my_commits_once() {
             path = "{}"
             name = "Me"
             email = "me@example.com"
+            languages = true
 
             [[sources]]
             kind = "local"
             root = "{}"
         "#,
-        tmp.path().join("mirror").display(),
+        mirror_path.display(),
         tmp.path().join("repos").display(),
     );
     fs::write(&config_path, text).unwrap();
@@ -70,6 +77,15 @@ fn syncs_my_commits_once() {
 
     run(Command::Sync);
     assert_eq!(times(&mirror), mine);
+
+    let lines = |name| match fs::read_to_string(mirror_path.join(name)) {
+        Ok(text) => text.lines().count(),
+        Err(_) => 0,
+    };
+    assert_eq!(lines("contrib.rs"), 2);
+    assert_eq!(lines("contrib.nix"), 1);
+    assert_eq!(lines("contrib.py"), 0);
+    assert!(mirror.statuses(None).unwrap().is_empty());
 
     // Already in the mirror, so nothing new.
     run(Command::Sync);

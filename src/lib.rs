@@ -58,6 +58,16 @@ fn show_plan(config: &Config) -> Result<Vec<Contribution>> {
     for (day, count) in &per_day {
         println!("{day}  {count}");
     }
+
+    // Empty unless `languages` is on.
+    let languages: Vec<String> = plan::per_language(&new)
+        .iter()
+        .map(|(extension, count)| format!("{extension} {count}"))
+        .collect();
+    if !languages.is_empty() {
+        println!("languages: {}", languages.join(", "));
+    }
+
     println!(
         "{} commits found, {} new on {} days",
         found.len(),

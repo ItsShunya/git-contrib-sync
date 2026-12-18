@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashSet};
 
 use chrono::NaiveDate;
@@ -40,8 +41,24 @@ pub fn per_day(contributions: &[Contribution]) -> BTreeMap<NaiveDate, usize> {
     days
 }
 
+/// Number of contributions that changed each extension, most used first.
+pub fn per_language(contributions: &[Contribution]) -> Vec<(&str, usize)> {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for contribution in contributions {
+        for extension in &contribution.extensions {
+            *counts.entry(extension).or_default() += 1;
+        }
+    }
+    let mut counts: Vec<_> = counts.into_iter().collect();
+    // The sort is stable, so ties stay in alphabetical order.
+    counts.sort_by_key(|(_, count)| Reverse(*count));
+    counts
+}
+
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
     use crate::test_utils::{FORMAT, at};
 
@@ -85,5 +102,16 @@ mod tests {
 
         let days: Vec<String> = days.iter().map(|(day, n)| format!("{day} {n}")).collect();
         assert_eq!(days, ["2024-03-01 2", "2024-03-02 1"]);
+    }
+
+    #[test]
+    fn counts_per_language_most_used_first() {
+        let mut rust = at("2024-03-01 10:00 +0000");
+        rust.extensions.insert("rs".to_string());
+        let mut both = at("2024-03-02 10:00 +0000");
+        both.extensions = BTreeSet::from(["nix".to_string(), "rs".to_string()]);
+        let none = at("2024-03-03 10:00 +0000");
+
+        assert_eq!(per_language(&[rust, both, none]), [("rs", 2), ("nix", 1)]);
     }
 }

@@ -1,20 +1,53 @@
-# git-contrib-sync
-CLI tool to synchronize your contributions from other Git hosting websites
+<p align="center">
+  <img src="assets/banner.svg" alt="git-contrib-sync: commits from anywhere, on your GitHub graph">
+</p>
 
-# Notes
+Work on GitLab, a company server or anywhere else doesn't show up on your GitHub graph. git-contrib-sync finds your commits in the repos cloned on your machine and writes a commit with the same date to a private GitHub repo, the mirror. Your graph fills in, and nothing about the work itself leaves your machine.
 
-- No code, diffs, file names, commit messages, branch names or repo names from work. Copy only timestamps, plus the extensions of code files if `languages` is on, and use a generic commit message. Check your employment contract, since some employers treat even activity metadata as confidential.
-- No fake or extra contributions, such as a "fill my graph" mode or a multiplier. The tool is only worth having if the graph stays honest.
-- No public mirror repo by default.
-- No tokens in the config file. Read them from environment variables, and use read-only scopes (read_api on GitLab, read-only on GitHub).
-- No async/tokio, web UI, database or background service for now. A command-line tool plus a timer is enough.
-- No force-pushing or rewriting the mirror's history, and no hand-written git internals.
-- Not every host at once. Finish the local-clone source completely before writing the trait's second implementation.
+## What gets copied
 
-Worth implementing
+- The date and timezone of each of your commits. Every mirror commit has the same message, `contribution`.
+- With `languages` on, also the extensions of the code files each commit changed, like `rs` or `py`, so the mirror's language bar shows what you work with.
 
-- A dry run (plan) from day one, so you can see what would be written before writing it.
-- Incremental syncs that only fetch commits newer than the last sync.
-- Keeping the original timezone of each commit, so commits land on the right day.
-- A per-day count mode for APIs that only give totals per day: spread N commits across that day.
-- Running it on a schedule later with a systemd timer, which your Nix setup makes easy.
+No code, file names, messages, branches or repo names. Still, check your employment contract: some employers treat even activity metadata as confidential.
+
+## Setup
+
+1. Create an empty **private** repo on GitHub and clone it. That's the mirror.
+2. On GitHub, turn on "Include private contributions on my profile" (Settings → Public profile), or commits to a private repo won't show.
+3. Copy `config.example.toml` to `~/.config/git-contrib-sync/config.toml` and fill it in. The mirror's `email` has to be one added to your GitHub account.
+4. Install it with `cargo install --path .`, or `nix develop -c cargo install --path .`.
+
+## Usage
+
+```sh
+git-contrib-sync plan   # what would be written, per day and per language
+git-contrib-sync sync   # write it to the mirror
+git -C ~/Documents/repos/contrib-mirror push
+```
+
+`sync` only adds what the mirror doesn't have yet, so run it whenever you want to catch up. Pushing is up to you. Use `--config <file>` for a config somewhere else.
+
+Repos with a remote on `github.com` are skipped, since those commits already count. Change that with `skip_hosts`.
+
+The list of code extensions comes from GitHub's Linguist. To refresh it, run `nix shell nixpkgs#yq-go -c utils/languages.sh`.
+
+## Rules
+
+- The graph stays honest: no made-up commits, multipliers or "fill my graph" mode.
+- The mirror is private by default, and its history is never rewritten or force-pushed.
+- API tokens, once there are API sources, come from environment variables with read-only scopes, never from the config file.
+- Kept small on purpose: a CLI plus a timer. No async, web UI, database or daemon.
+
+## Roadmap
+
+- [x] Dry run with `plan`
+- [x] Keep each commit's timezone, so it lands on the right day
+- [ ] Run `sync` on a schedule with a systemd timer
+- [ ] GitLab as a second source, through its API
+- [ ] Incremental syncs for API sources
+- [ ] A per-day count mode for APIs that only give daily totals
+
+## License
+
+[GPL-3.0](LICENSE)

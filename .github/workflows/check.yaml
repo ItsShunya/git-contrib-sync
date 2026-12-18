@@ -1,0 +1,26 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  rust:
+    name: Format, lint and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Same toolchain as the dev shell, not whatever the runner has.
+      - uses: cachix/install-nix-action@v31
+
+      - name: Format
+        run: nix develop -c cargo fmt --check
+
+      - name: Clippy
+        run: nix develop -c cargo clippy --all-targets -- -D warnings
+
+      - name: Tests
+        run: nix develop -c cargo test

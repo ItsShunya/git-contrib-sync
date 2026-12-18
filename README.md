@@ -3,7 +3,7 @@ CLI tool to synchronize your contributions from other Git hosting websites
 
 # Notes
 
-- No code, diffs, file names, commit messages, branch names or repo names from work. Copy only timestamps, plus file extensions if `languages` is on, and use a generic commit message. Check your employment contract, since some employers treat even activity metadata as confidential.
+- No code, diffs, file names, commit messages, branch names or repo names from work. Copy only timestamps, plus the extensions of code files if `languages` is on, and use a generic commit message. Check your employment contract, since some employers treat even activity metadata as confidential.
 - No fake or extra contributions, such as a "fill my graph" mode or a multiplier. The tool is only worth having if the graph stays honest.
 - No public mirror repo by default.
 - No tokens in the config file. Read them from environment variables, and use read-only scopes (read_api on GitLab, read-only on GitHub).

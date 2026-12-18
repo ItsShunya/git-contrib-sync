@@ -2,6 +2,7 @@ pub mod cli;
 pub mod config;
 pub mod contribution;
 mod error;
+mod languages;
 pub mod mirror;
 pub mod plan;
 pub mod source;

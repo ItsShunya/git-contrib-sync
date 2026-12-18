@@ -2,12 +2,12 @@ use std::collections::BTreeSet;
 
 use git2::{Commit, Repository};
 
-use crate::Result;
 use crate::contribution::Contribution;
+use crate::{Result, languages};
 
 /// Commits authored with one of `emails`, from every local and remote branch.
 /// A commit that is on several branches is only seen once. With `languages`,
-/// each one also gets the extensions of the files it changed.
+/// each one also gets the extensions of the code files it changed.
 pub fn commits_by(
     repo: &Repository,
     emails: &[String],
@@ -37,7 +37,7 @@ pub fn commits_by(
     Ok(commits)
 }
 
-/// Extensions of the files a commit changed compared to its parent.
+/// Extensions of the code files a commit changed compared to its parent.
 fn extensions(repo: &Repository, commit: &Commit) -> Result<BTreeSet<String>, git2::Error> {
     // The first commit has no parent, so it's compared to an empty tree.
     let parent_tree = match commit.parent(0) {
@@ -46,13 +46,12 @@ fn extensions(repo: &Repository, commit: &Commit) -> Result<BTreeSet<String>, gi
     };
     let diff = repo.diff_tree_to_tree(parent_tree.as_ref(), Some(&commit.tree()?), None)?;
 
-    let mut extensions = BTreeSet::new();
-    for delta in diff.deltas() {
-        let extension = delta.new_file().path().and_then(|path| path.extension());
-        if let Some(extension) = extension.and_then(|e| e.to_str()) {
-            extensions.insert(extension.to_string());
-        }
-    }
+    let extensions = diff
+        .deltas()
+        .filter_map(|delta| delta.new_file().path()?.extension()?.to_str())
+        .map(str::to_lowercase)
+        .filter(|extension| languages::is_code(extension))
+        .collect();
     Ok(extensions)
 }
 
@@ -91,8 +90,8 @@ mod tests {
         let me = "me@example.com";
         let add = |when, files| commit_files(&repo, "refs/heads/main", me, when, files);
 
-        add("2024-03-01 10:00 +0000", &["main.rs", "Makefile"]);
-        add("2024-03-02 10:00 +0000", &["lib.rs", "flake.nix"]);
+        add("2024-03-01 10:00 +0000", &["main.rs", "Makefile", "a.png"]);
+        add("2024-03-02 10:00 +0000", &["lib.RS", "flake.nix", "a.md"]);
 
         let emails = [me.to_string()];
         let mut found: Vec<Vec<String>> = commits_by(&repo, &emails, true)

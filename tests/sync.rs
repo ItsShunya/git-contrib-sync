@@ -78,13 +78,10 @@ fn syncs_my_commits_once() {
     run(Command::Sync);
     assert_eq!(times(&mirror), mine);
 
-    let lines = |name| match fs::read_to_string(mirror_path.join(name)) {
-        Ok(text) => text.lines().count(),
-        Err(_) => 0,
-    };
-    assert_eq!(lines("contrib.rs"), 2);
-    assert_eq!(lines("contrib.nix"), 1);
-    assert_eq!(lines("contrib.py"), 0);
+    let read = |name| fs::read_to_string(mirror_path.join(name)).unwrap();
+    assert_eq!(read("contrib.rs").lines().count(), 2);
+    assert_eq!(read("contrib.nix").lines().count(), 1);
+    assert!(!mirror_path.join("contrib.py").exists());
     assert!(mirror.statuses(None).unwrap().is_empty());
 
     // Already in the mirror, so nothing new.

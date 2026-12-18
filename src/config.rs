@@ -22,7 +22,7 @@ pub struct MirrorConfig {
     /// Author of the mirror commits.
     pub name: String,
     pub email: String,
-    /// Copy the extensions of the files each commit changed.
+    /// Copy the extensions of the code files each commit changed.
     #[serde(default)]
     pub languages: bool,
 }

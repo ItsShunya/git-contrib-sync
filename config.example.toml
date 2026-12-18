@@ -10,8 +10,8 @@ path = "~/Documents/repos/contrib-mirror"
 # Author of the mirror commits. Use an email GitHub knows is yours.
 name = "Your Name"
 email = "you@personal.example"
-# Add a line to contrib.rs, contrib.py... for each file extension a commit
-# changed, so GitHub shows your languages. Copies the extensions, nothing else.
+# Add a line to contrib.rs, contrib.py... for each language a commit changed,
+# so GitHub shows your languages. Only extensions GitHub counts as code.
 languages = false
 
 [[sources]]

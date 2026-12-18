@@ -18,14 +18,14 @@ pub fn new_contributions(found: &[Contribution], in_mirror: &[Contribution]) -> 
         .cloned()
         .collect();
     new.sort_by_key(|c| c.when);
-    // A copy without extensions, like an old mirror under the same root,
-    // shouldn't hide the ones the original has.
+    // Keep the extensions of every copy. An old mirror under the same root
+    // has copies with none.
     new.dedup_by(|next, kept| {
-        if next.when != kept.when {
-            return false;
+        let same = next.when == kept.when;
+        if same {
+            kept.extensions.append(&mut next.extensions);
         }
-        kept.extensions.append(&mut next.extensions);
-        true
+        same
     });
     new
 }

@@ -23,8 +23,8 @@ pub fn contributions(path: &Path) -> Result<Vec<Contribution>> {
     })
 }
 
-/// Adds an empty commit for each contribution, in order, on top of the
-/// mirror's current branch. Nothing is pushed.
+/// Adds a commit for each contribution, in order, on top of the mirror's
+/// current branch. Nothing is pushed.
 pub fn write(mirror: &MirrorConfig, contributions: &[Contribution]) -> Result<()> {
     append(mirror, contributions).map_err(|err| Error::WriteMirror {
         path: mirror.path.clone(),
@@ -55,8 +55,8 @@ fn append(mirror: &MirrorConfig, contributions: &[Contribution]) -> Result<(), g
 
     for contribution in contributions {
         let tree = next_tree(&repo, parent.as_ref(), &contribution.extensions)?;
-        // Before HEAD moves, so the clone's files match it and there's nothing
-        // left to commit. Safe mode stops instead of overwriting your changes.
+        // Update the files before HEAD moves, so git status stays clean.
+        // Safe mode won't overwrite your own changes.
         repo.checkout_tree(tree.as_object(), Some(CheckoutBuilder::new().safe()))?;
 
         // As committer too, otherwise the commits would also carry today's date.

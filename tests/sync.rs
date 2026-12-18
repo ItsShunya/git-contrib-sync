@@ -19,10 +19,10 @@ fn commit(repo: &Repository, email: &str, time: Time, files: &[&str]) {
         .unwrap();
 }
 
-/// Author times of every commit on HEAD, oldest first.
+/// Author times of every commit on any branch, oldest first.
 fn times(repo: &Repository) -> Vec<Time> {
     let mut revwalk = repo.revwalk().unwrap();
-    revwalk.push_head().unwrap();
+    revwalk.push_glob("refs/heads").unwrap();
     let mut times: Vec<Time> = revwalk
         .map(|oid| repo.find_commit(oid.unwrap()).unwrap().author().when())
         .collect();
@@ -41,8 +41,14 @@ fn syncs_my_commits_once() {
     let theirs = Time::new(1_709_424_000, 0);
     commit(&work, "someone@example.com", theirs, &["app.py"]);
 
+    // A bare repo stands in for the one on GitHub.
+    let remote_path = tmp.path().join("remote.git");
+    let remote = Repository::init_bare(&remote_path).unwrap();
     let mirror_path = tmp.path().join("mirror");
     let mirror = Repository::init(&mirror_path).unwrap();
+    mirror
+        .remote("origin", remote_path.to_str().unwrap())
+        .unwrap();
 
     // Paths in single quotes, so Windows backslashes aren't read as escapes.
     let config_path = tmp.path().join("config.toml");
@@ -76,8 +82,9 @@ fn syncs_my_commits_once() {
     run(Command::Plan);
     assert!(mirror.is_empty().unwrap());
 
-    run(Command::Sync);
+    run(Command::Sync { push: false });
     assert_eq!(times(&mirror), mine);
+    assert!(times(&remote).is_empty());
 
     let read = |name| fs::read_to_string(mirror_path.join(name)).unwrap();
     assert_eq!(read("contrib.rs").lines().count(), 2);
@@ -85,7 +92,8 @@ fn syncs_my_commits_once() {
     assert!(!mirror_path.join("contrib.py").exists());
     assert!(mirror.statuses(None).unwrap().is_empty());
 
-    // Already in the mirror, so nothing new.
-    run(Command::Sync);
+    // Nothing new, but --push still sends what wasn't pushed before.
+    run(Command::Sync { push: true });
     assert_eq!(times(&mirror), mine);
+    assert_eq!(times(&remote), mine);
 }

@@ -28,14 +28,17 @@ pub fn run(cli: Cli) -> Result<()> {
         Command::Plan => {
             show_plan(&config)?;
         }
-        Command::Sync => {
+        Command::Sync { push } => {
             let new = show_plan(&config)?;
             if !new.is_empty() {
                 mirror::write(&config.mirror, &new)?;
-                println!(
-                    "written to {}, push it to update your graph",
-                    config.mirror.path.display()
-                );
+                println!("written to {}", config.mirror.path.display());
+            }
+            // Even with nothing new, so a push that failed last time goes out.
+            if push {
+                mirror::push(&config.mirror.path)?;
+            } else if !new.is_empty() {
+                println!("push it, or use --push, to update your graph");
             }
         }
     }

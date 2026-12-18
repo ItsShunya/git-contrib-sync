@@ -22,6 +22,13 @@ pub enum Error {
 
     #[error("could not write to the mirror {}", path.display())]
     WriteMirror { path: PathBuf, source: git2::Error },
+
+    #[error("could not run git, is it installed?")]
+    RunGit { source: std::io::Error },
+
+    // git prints why on its own.
+    #[error("git push failed in {}", path.display())]
+    Push { path: PathBuf },
 }
 
 // Uses our Error unless told otherwise, like Result<T, git2::Error>.

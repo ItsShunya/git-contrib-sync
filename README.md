@@ -21,12 +21,11 @@ No code, file names, messages, branches or repo names. Still, check your employm
 ## Usage
 
 ```sh
-git-contrib-sync plan   # what would be written, per day and per language
-git-contrib-sync sync   # write it to the mirror
-git -C ~/Documents/repos/contrib-mirror push
+git-contrib-sync plan          # what would be written, per day and per language
+git-contrib-sync sync --push   # write it to the mirror and push it
 ```
 
-`sync` only adds what the mirror doesn't have yet, so run it whenever you want to catch up. Pushing is up to you. Use `--config <file>` for a config somewhere else.
+`sync` only adds what the mirror doesn't have yet, so run it whenever you want to catch up. Without `--push` it only writes, and pushing is up to you. Use `--config <file>` for a config somewhere else.
 
 Repos with a remote on `github.com` are skipped, since those commits already count. Change that with `skip_hosts`.
 

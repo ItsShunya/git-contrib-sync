@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 use std::path::Path;
+use std::process::Command;
 
 use git2::build::CheckoutBuilder;
 use git2::{Commit, Repository, Signature, Tree};
@@ -30,6 +31,34 @@ pub fn write(mirror: &MirrorConfig, contributions: &[Contribution]) -> Result<()
         path: mirror.path.clone(),
         source: err,
     })
+}
+
+/// Runs `git push` in the mirror. Using git itself means your SSH keys and git
+/// settings just work.
+pub fn push(path: &Path) -> Result<()> {
+    let repo = Repository::open(path).map_err(|err| Error::Git {
+        path: path.to_path_buf(),
+        source: err,
+    })?;
+    // Nothing to push yet, and git would fail on it.
+    if repo.head().is_err() {
+        return Ok(());
+    }
+
+    // autoSetupRemote covers a mirror made with git init, which has no
+    // upstream branch yet.
+    let status = Command::new("git")
+        .arg("-C")
+        .arg(path)
+        .args(["-c", "push.autoSetupRemote=true", "push"])
+        .status()
+        .map_err(|source| Error::RunGit { source })?;
+    if !status.success() {
+        return Err(Error::Push {
+            path: path.to_path_buf(),
+        });
+    }
+    Ok(())
 }
 
 fn read(path: &Path) -> Result<Vec<Contribution>, git2::Error> {
@@ -119,6 +148,13 @@ mod tests {
         commit(&repo, main, "me@example.com", "2024-03-01 10:00 +0100");
         commit(&repo, main, "me@example.com", "2024-03-02 10:00 +0100");
         assert_eq!(contributions(tmp.path()).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn nothing_to_push_without_commits() {
+        let tmp = tempfile::tempdir().unwrap();
+        Repository::init(tmp.path()).unwrap();
+        assert!(push(tmp.path()).is_ok());
     }
 
     #[test]

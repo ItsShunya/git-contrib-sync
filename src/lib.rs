@@ -12,6 +12,7 @@ pub use error::{Error, Result};
 
 use cli::{Cli, Command};
 use config::Config;
+use contribution::Contribution;
 
 pub fn run(cli: Cli) -> Result<()> {
     let path = match cli.config {
@@ -23,13 +24,26 @@ pub fn run(cli: Cli) -> Result<()> {
     eprintln!("config: {}", path.display());
 
     match cli.command {
-        Command::Plan => show_plan(&config)?,
+        Command::Plan => {
+            show_plan(&config)?;
+        }
+        Command::Sync => {
+            let new = show_plan(&config)?;
+            if !new.is_empty() {
+                mirror::write(&config.mirror, &new)?;
+                println!(
+                    "written to {}, push it to update your graph",
+                    config.mirror.display()
+                );
+            }
+        }
     }
 
     Ok(())
 }
 
-fn show_plan(config: &Config) -> Result<()> {
+/// Prints the contributions that aren't in the mirror yet and returns them.
+fn show_plan(config: &Config) -> Result<Vec<Contribution>> {
     // Mirror first, so a wrong path fails before the slow scan of every repo.
     let in_mirror = mirror::contributions(&config.mirror)?;
     let mut found = Vec::new();
@@ -49,5 +63,5 @@ fn show_plan(config: &Config) -> Result<()> {
         new.len(),
         per_day.len()
     );
-    Ok(())
+    Ok(new)
 }

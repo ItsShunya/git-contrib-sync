@@ -35,13 +35,7 @@ pub fn per_day(contributions: &[Contribution]) -> BTreeMap<NaiveDate, usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils::FORMAT;
-    use chrono::DateTime;
-
-    fn at(when: &str) -> Contribution {
-        let when = DateTime::parse_from_str(when, FORMAT).unwrap();
-        Contribution { when }
-    }
+    use crate::test_utils::{FORMAT, at};
 
     #[test]
     fn keeps_only_new_commits_once_and_in_order() {

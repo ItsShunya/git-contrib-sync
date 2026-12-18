@@ -19,6 +19,9 @@ pub enum Error {
 
     #[error("could not read git repo {}", path.display())]
     Git { path: PathBuf, source: git2::Error },
+
+    #[error("could not write to the mirror {}", path.display())]
+    WriteMirror { path: PathBuf, source: git2::Error },
 }
 
 // Uses our Error unless told otherwise, like Result<T, git2::Error>.

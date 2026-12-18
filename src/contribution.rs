@@ -21,4 +21,10 @@ impl Contribution {
         let when = utc.with_timezone(&offset);
         Some(Contribution { when })
     }
+
+    /// The other way round, for writing the mirror.
+    pub fn to_git_time(self) -> Time {
+        let offset_minutes = self.when.offset().local_minus_utc() / 60;
+        Time::new(self.when.timestamp(), offset_minutes)
+    }
 }

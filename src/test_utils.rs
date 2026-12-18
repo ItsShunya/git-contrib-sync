@@ -3,8 +3,16 @@
 use chrono::DateTime;
 use git2::{Repository, Signature, Time};
 
+use crate::contribution::Contribution;
+
 /// How the tests write times, like "2024-03-01 00:30 +0200".
 pub const FORMAT: &str = "%Y-%m-%d %H:%M %z";
+
+/// A contribution at `when`, written like FORMAT.
+pub fn at(when: &str) -> Contribution {
+    let when = DateTime::parse_from_str(when, FORMAT).unwrap();
+    Contribution { when }
+}
 
 /// Adds an empty commit on top of `branch`, creating it if needed.
 pub fn commit(repo: &Repository, branch: &str, email: &str, when: &str) {

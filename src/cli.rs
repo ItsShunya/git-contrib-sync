@@ -17,4 +17,6 @@ pub struct Cli {
 pub enum Command {
     /// Show what would be written to the mirror, without writing anything
     Plan,
+    /// Write the new commits to the mirror. Pushing it is up to you
+    Sync,
 }

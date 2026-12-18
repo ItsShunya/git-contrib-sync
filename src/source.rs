@@ -25,6 +25,7 @@ pub fn from_config(config: &Config) -> Vec<Box<dyn Source>> {
                 skip_hosts: skip_hosts.clone(),
                 author_emails: config.author_emails.clone(),
                 languages: config.mirror.languages,
+                mirror: config.mirror.path.clone(),
             }),
         };
         sources.push(source);

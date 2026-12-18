@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use git2::Repository;
 
+use crate::error::warn;
 use crate::{Error, Result};
 
 /// Finds the git repos under `root`, going at most `max_depth` folders down.
@@ -31,7 +32,10 @@ fn walk(dir: &Path, depth_left: usize, repos: &mut Vec<PathBuf>) -> Result<()> {
     // symlinks, so a link to some other folder isn't walked into.
     for entry in entries.flatten() {
         if entry.file_type().is_ok_and(|t| t.is_dir()) {
-            walk(&entry.path(), depth_left - 1, repos)?;
+            // Only the root has to be readable, other folders are skipped.
+            if let Err(err) = walk(&entry.path(), depth_left - 1, repos) {
+                warn(&err);
+            }
         }
     }
     Ok(())
@@ -71,6 +75,8 @@ fn url_host(url: &str) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
     use super::*;
 
     #[test]
@@ -89,6 +95,18 @@ mod tests {
 
         let repos = find_repos(root, 2).unwrap();
         assert_eq!(repos, [root.join("a"), root.join("group/b")]);
+    }
+
+    #[test]
+    fn skips_folders_it_cant_read() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::create_dir_all(tmp.path().join("a/.git")).unwrap();
+        let locked = tmp.path().join("locked");
+        fs::create_dir(&locked).unwrap();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+
+        assert_eq!(find_repos(tmp.path(), 2).unwrap(), [tmp.path().join("a")]);
+        assert!(find_repos(&tmp.path().join("nope"), 2).is_err());
     }
 
     #[test]

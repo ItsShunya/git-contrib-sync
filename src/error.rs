@@ -26,3 +26,11 @@ pub enum Error {
 
 // Uses our Error unless told otherwise, like Result<T, git2::Error>.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
+
+/// Prints a problem that shouldn't stop the run, with its cause.
+pub fn warn(err: &Error) {
+    match std::error::Error::source(err) {
+        Some(cause) => eprintln!("warning: {err}: {cause}"),
+        None => eprintln!("warning: {err}"),
+    }
+}

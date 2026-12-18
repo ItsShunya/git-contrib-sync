@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use git2::Repository;
 
 use crate::contribution::Contribution;
+use crate::error::warn;
 use crate::source::Source;
 use crate::{Error, Result};
 
@@ -27,10 +28,11 @@ impl Source for LocalSource {
             if path == self.mirror {
                 continue;
             }
-            let commits = self
-                .read_repo(&path)
-                .map_err(|err| Error::Git { path, source: err })?;
-            contributions.extend(commits);
+            // One broken repo shouldn't stop the others from syncing.
+            match self.read_repo(&path) {
+                Ok(commits) => contributions.extend(commits),
+                Err(err) => warn(&Error::Git { path, source: err }),
+            }
         }
         Ok(contributions)
     }
@@ -49,26 +51,44 @@ impl LocalSource {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
     use crate::test_utils::commit;
 
-    #[test]
-    fn skips_the_mirror() {
-        let tmp = tempfile::tempdir().unwrap();
-        let main = "refs/heads/main";
-        for name in ["work", "mirror"] {
-            let repo = Repository::init(tmp.path().join(name)).unwrap();
-            commit(&repo, main, "me@example.com", "2024-03-01 10:00 +0000");
-        }
-
-        let source = LocalSource {
-            root: tmp.path().to_path_buf(),
+    /// A source for `root`, with the mirror at `root/mirror`.
+    fn source(root: &Path) -> LocalSource {
+        LocalSource {
+            root: root.to_path_buf(),
             max_depth: 1,
             skip_hosts: Vec::new(),
             author_emails: vec!["me@example.com".to_string()],
             languages: false,
-            mirror: tmp.path().join("mirror"),
-        };
-        assert_eq!(source.contributions().unwrap().len(), 1);
+            mirror: root.join("mirror"),
+        }
+    }
+
+    /// A repo at `root/name` with one commit of mine.
+    fn add_repo(root: &Path, name: &str) {
+        let repo = Repository::init(root.join(name)).unwrap();
+        let main = "refs/heads/main";
+        commit(&repo, main, "me@example.com", "2024-03-01 10:00 +0000");
+    }
+
+    #[test]
+    fn skips_the_mirror() {
+        let tmp = tempfile::tempdir().unwrap();
+        add_repo(tmp.path(), "work");
+        add_repo(tmp.path(), "mirror");
+        assert_eq!(source(tmp.path()).contributions().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn skips_repos_it_cant_read() {
+        let tmp = tempfile::tempdir().unwrap();
+        add_repo(tmp.path(), "work");
+        // Looks like a repo, but git can't open it.
+        fs::create_dir_all(tmp.path().join("broken/.git")).unwrap();
+        assert_eq!(source(tmp.path()).contributions().unwrap().len(), 1);
     }
 }

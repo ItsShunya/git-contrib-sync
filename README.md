@@ -15,7 +15,7 @@ No code, file names, messages, branches or repo names. Still, check your employm
 
 1. Create an empty **private** repo on GitHub and clone it. That's the mirror.
 2. On GitHub, turn on "Include private contributions on my profile" (Settings → Public profile), or commits to a private repo won't show.
-3. Copy `config.example.toml` to `~/.config/git-contrib-sync/config.toml` and fill it in. The mirror's `email` has to be one added to your GitHub account.
+3. Copy `config.example.toml` to `~/.config/git-contrib-sync/config.toml` (`%APPDATA%\git-contrib-sync\config.toml` on Windows) and fill it in. The mirror's `email` has to be one added to your GitHub account. On Windows, put paths in single quotes, like `'C:\Users\me\repos'`, so the backslashes work.
 4. Install it with `cargo install --path .`, or `nix develop -c cargo install --path .`.
 
 ## Usage

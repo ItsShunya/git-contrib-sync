@@ -44,20 +44,21 @@ fn syncs_my_commits_once() {
     let mirror_path = tmp.path().join("mirror");
     let mirror = Repository::init(&mirror_path).unwrap();
 
+    // Paths in single quotes, so Windows backslashes aren't read as escapes.
     let config_path = tmp.path().join("config.toml");
     let text = format!(
         r#"
             author_emails = ["me@example.com"]
 
             [mirror]
-            path = "{}"
+            path = '{}'
             name = "Me"
             email = "me@example.com"
             languages = true
 
             [[sources]]
             kind = "local"
-            root = "{}"
+            root = '{}'
         "#,
         mirror_path.display(),
         tmp.path().join("repos").display(),

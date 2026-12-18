@@ -5,7 +5,8 @@ use clap::{Parser, Subcommand};
 #[derive(Debug, Parser)]
 #[command(version, about)]
 pub struct Cli {
-    /// Config file [default: ~/.config/git-contrib-sync/config.toml]
+    /// Config file [default: ~/.config/git-contrib-sync/config.toml,
+    /// %APPDATA%\git-contrib-sync\config.toml on Windows]
     #[arg(short, long, global = true)]
     pub config: Option<PathBuf>,
 

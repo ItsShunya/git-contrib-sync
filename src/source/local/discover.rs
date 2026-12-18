@@ -75,8 +75,6 @@ fn url_host(url: &str) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt;
-
     use super::*;
 
     #[test]
@@ -97,8 +95,12 @@ mod tests {
         assert_eq!(repos, [root.join("a"), root.join("group/b")]);
     }
 
+    // Locking a folder like this only works on Unix.
+    #[cfg(unix)]
     #[test]
     fn skips_folders_it_cant_read() {
+        use std::os::unix::fs::PermissionsExt;
+
         let tmp = tempfile::tempdir().unwrap();
         fs::create_dir_all(tmp.path().join("a/.git")).unwrap();
         let locked = tmp.path().join("locked");
@@ -106,6 +108,11 @@ mod tests {
         fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
 
         assert_eq!(find_repos(tmp.path(), 2).unwrap(), [tmp.path().join("a")]);
+    }
+
+    #[test]
+    fn missing_root_is_an_error() {
+        let tmp = tempfile::tempdir().unwrap();
         assert!(find_repos(&tmp.path().join("nope"), 2).is_err());
     }
 

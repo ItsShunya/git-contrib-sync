@@ -24,3 +24,15 @@ jobs:
 
       - name: Tests
         run: nix develop -c cargo test
+
+  windows:
+    name: Test on Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # No Nix on Windows, so plain rustup.
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Tests
+        run: cargo test

@@ -31,6 +31,24 @@ Repos with a remote on `github.com` are skipped, since those commits already cou
 
 The list of code extensions comes from GitHub's Linguist. To refresh it, run `nix shell nixpkgs#yq-go -c utils/languages.sh`.
 
+## Run it in the background
+
+After installing, run the script for your system once. From then on it syncs and pushes by itself, a few minutes after you log in and once a day. A day the laptop was off is caught up as soon as it's back on.
+
+```sh
+utils/install-timer.sh                                            # Linux, systemd user timer
+powershell -ExecutionPolicy Bypass -File utils\install-task.ps1   # Windows, Task Scheduler
+```
+
+Run it again after reinstalling, or add `--remove` (`-Remove` on Windows) to undo it. To see how the last run went, use `journalctl --user -u git-contrib-sync` on Linux or `Get-ScheduledTaskInfo git-contrib-sync` on Windows.
+
+Nobody is around to type a passphrase or accept GitHub's host key, so pushing has to work without asking. A deploy key that can only write to the mirror is the safest way:
+
+1. `ssh-keygen -t ed25519 -f ~/.ssh/contrib-mirror`, with an empty passphrase.
+2. Add `~/.ssh/contrib-mirror.pub` to the mirror on GitHub, under Settings → Deploy keys, with write access.
+3. `git -C path/to/mirror config core.sshCommand "ssh -i ~/.ssh/contrib-mirror -o IdentitiesOnly=yes"`
+4. Push the mirror once by hand, to accept GitHub's host key.
+
 ## Rules
 
 - The graph stays honest: no made-up commits, multipliers or "fill my graph" mode.
@@ -42,7 +60,7 @@ The list of code extensions comes from GitHub's Linguist. To refresh it, run `ni
 
 - [x] Dry run with `plan`
 - [x] Keep each commit's timezone, so it lands on the right day
-- [ ] Run `sync` on a schedule with a systemd timer
+- [x] Sync and push in the background, on Linux and Windows
 - [ ] GitLab as a second source, through its API
 - [ ] Incremental syncs for API sources
 - [ ] A per-day count mode for APIs that only give daily totals
